@@ -1,0 +1,415 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>快速数据恢复 - 库存管理系统</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Microsoft YaHei', Arial, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+        
+        .container {
+            max-width: 800px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 15px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+            overflow: hidden;
+        }
+        
+        .header {
+            background: linear-gradient(135deg, #4CAF50, #45a049);
+            color: white;
+            padding: 30px;
+            text-align: center;
+        }
+        
+        .header h1 {
+            font-size: 2.5em;
+            margin-bottom: 10px;
+        }
+        
+        .header p {
+            font-size: 1.2em;
+            opacity: 0.9;
+        }
+        
+        .content {
+            padding: 30px;
+        }
+        
+        .status-card {
+            background: #f8f9fa;
+            border-radius: 10px;
+            padding: 20px;
+            margin-bottom: 20px;
+            border-left: 5px solid #007bff;
+        }
+        
+        .btn {
+            background: linear-gradient(135deg, #007bff, #0056b3);
+            color: white;
+            border: none;
+            padding: 15px 30px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 16px;
+            margin: 10px;
+            transition: all 0.3s ease;
+            box-shadow: 0 4px 15px rgba(0,123,255,0.3);
+        }
+        
+        .btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(0,123,255,0.4);
+        }
+        
+        .btn-success {
+            background: linear-gradient(135deg, #28a745, #1e7e34);
+            box-shadow: 0 4px 15px rgba(40,167,69,0.3);
+        }
+        
+        .btn-warning {
+            background: linear-gradient(135deg, #ffc107, #e0a800);
+            box-shadow: 0 4px 15px rgba(255,193,7,0.3);
+        }
+        
+        .btn-danger {
+            background: linear-gradient(135deg, #dc3545, #c82333);
+            box-shadow: 0 4px 15px rgba(220,53,69,0.3);
+        }
+        
+        .result {
+            margin-top: 20px;
+            padding: 15px;
+            border-radius: 8px;
+            background: #e8f5e8;
+            border: 1px solid #4CAF50;
+        }
+        
+        .error {
+            background: #ffe8e8;
+            border-color: #f44336;
+            color: #d32f2f;
+        }
+        
+        .data-preview {
+            background: #f8f9fa;
+            border-radius: 8px;
+            padding: 15px;
+            margin: 10px 0;
+            font-family: monospace;
+            font-size: 14px;
+            max-height: 200px;
+            overflow-y: auto;
+            border: 1px solid #dee2e6;
+        }
+        
+        .action-group {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            margin: 20px 0;
+        }
+        
+        .back-link {
+            display: inline-block;
+            margin-top: 20px;
+            color: #007bff;
+            text-decoration: none;
+            font-weight: bold;
+        }
+        
+        .back-link:hover {
+            text-decoration: underline;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🔧 快速数据恢复</h1>
+            <p>一键恢复您的库存管理数据</p>
+        </div>
+        
+        <div class="content">
+            <div class="status-card">
+                <h3>📊 当前数据状态</h3>
+                <div id="dataStatus">正在检查数据库状态...</div>
+            </div>
+            
+            <div class="action-group">
+                <button class="btn btn-success" onclick="createSampleData()">🎯 创建示例数据</button>
+                <button class="btn" onclick="checkData()">🔍 检查当前数据</button>
+                <button class="btn btn-warning" onclick="clearAllData()">🗑️ 清空所有数据</button>
+            </div>
+            
+            <div id="result"></div>
+            
+            <a href="index.html" class="back-link">← 返回主系统</a>
+            <a href="data-diagnosis.html" class="back-link">🔧 详细诊断</a>
+        </div>
+    </div>
+    
+    <script>
+        // 数据库初始化
+        let db;
+        const DB_NAME = 'InventoryDB';
+        const DB_VERSION = 1;
+        
+        async function initDB() {
+            return new Promise((resolve, reject) => {
+                const request = indexedDB.open(DB_NAME, DB_VERSION);
+                
+                request.onerror = () => reject(request.error);
+                request.onsuccess = () => {
+                    db = request.result;
+                    resolve(db);
+                };
+                
+                request.onupgradeneeded = (event) => {
+                    db = event.target.result;
+                    
+                    // 创建项目存储
+                    if (!db.objectStoreNames.contains('projects')) {
+                        const projectStore = db.createObjectStore('projects', { keyPath: 'id', autoIncrement: true });
+                        projectStore.createIndex('name', 'name', { unique: false });
+                    }
+                    
+                    // 创建入库记录存储
+                    if (!db.objectStoreNames.contains('entries')) {
+                        const entryStore = db.createObjectStore('entries', { keyPath: 'id', autoIncrement: true });
+                        entryStore.createIndex('projectId', 'projectId', { unique: false });
+                        entryStore.createIndex('date', 'date', { unique: false });
+                    }
+                    
+                    // 创建出库记录存储
+                    if (!db.objectStoreNames.contains('outbounds')) {
+                        const outboundStore = db.createObjectStore('outbounds', { keyPath: 'id', autoIncrement: true });
+                        outboundStore.createIndex('projectId', 'projectId', { unique: false });
+                        outboundStore.createIndex('date', 'date', { unique: false });
+                    }
+                    
+                    // 创建费用记录存储
+                    if (!db.objectStoreNames.contains('expenses')) {
+                        const expenseStore = db.createObjectStore('expenses', { keyPath: 'id', autoIncrement: true });
+                        expenseStore.createIndex('projectId', 'projectId', { unique: false });
+                        expenseStore.createIndex('date', 'date', { unique: false });
+                    }
+                };
+            });
+        }
+        
+        // 添加项目
+        async function addProject(project) {
+            const transaction = db.transaction(['projects'], 'readwrite');
+            const store = transaction.objectStore('projects');
+            return store.add(project);
+        }
+        
+        // 添加入库记录
+        async function addEntry(entry) {
+            const transaction = db.transaction(['entries'], 'readwrite');
+            const store = transaction.objectStore('entries');
+            return store.add(entry);
+        }
+        
+        // 添加出库记录
+        async function addOutbound(outbound) {
+            const transaction = db.transaction(['outbounds'], 'readwrite');
+            const store = transaction.objectStore('outbounds');
+            return store.add(outbound);
+        }
+        
+        // 添加费用记录
+        async function addExpense(expense) {
+            const transaction = db.transaction(['expenses'], 'readwrite');
+            const store = transaction.objectStore('expenses');
+            return store.add(expense);
+        }
+        
+        // 获取所有数据
+        async function getAllData(storeName) {
+            const transaction = db.transaction([storeName], 'readonly');
+            const store = transaction.objectStore(storeName);
+            return new Promise((resolve, reject) => {
+                const request = store.getAll();
+                request.onsuccess = () => resolve(request.result);
+                request.onerror = () => reject(request.error);
+            });
+        }
+        
+        // 清空所有数据
+        async function clearStore(storeName) {
+            const transaction = db.transaction([storeName], 'readwrite');
+            const store = transaction.objectStore(storeName);
+            return store.clear();
+        }
+        
+        // 创建示例数据
+        async function createSampleData() {
+            try {
+                await initDB();
+                
+                // 示例项目数据
+                const sampleProjects = [
+                    { name: '苹果', description: '新鲜苹果', unit: '公斤' },
+                    { name: '香蕉', description: '进口香蕉', unit: '公斤' },
+                    { name: '橙子', description: '甜橙', unit: '公斤' }
+                ];
+                
+                // 添加项目
+                for (const project of sampleProjects) {
+                    await addProject(project);
+                }
+                
+                // 获取添加的项目ID
+                const projects = await getAllData('projects');
+                
+                // 示例入库数据
+                const sampleEntries = [
+                    {
+                        projectId: projects[0].id,
+                        quantity: 100,
+                        price: 5.5,
+                        date: new Date().toISOString().split('T')[0],
+                        supplier: '果园A',
+                        notes: '优质苹果'
+                    },
+                    {
+                        projectId: projects[1].id,
+                        quantity: 50,
+                        price: 8.0,
+                        date: new Date().toISOString().split('T')[0],
+                        supplier: '进口商B',
+                        notes: '进口香蕉'
+                    }
+                ];
+                
+                // 添加入库记录
+                for (const entry of sampleEntries) {
+                    await addEntry(entry);
+                }
+                
+                // 示例出库数据
+                const sampleOutbounds = [
+                    {
+                        projectId: projects[0].id,
+                        quantity: 20,
+                        price: 6.0,
+                        date: new Date().toISOString().split('T')[0],
+                        customer: '超市A',
+                        notes: '零售出库'
+                    }
+                ];
+                
+                // 添加出库记录
+                for (const outbound of sampleOutbounds) {
+                    await addOutbound(outbound);
+                }
+                
+                // 示例费用数据
+                const sampleExpenses = [
+                    {
+                        projectId: projects[0].id,
+                        amount: 50,
+                        type: '运输费',
+                        date: new Date().toISOString().split('T')[0],
+                        description: '苹果运输费用'
+                    }
+                ];
+                
+                // 添加费用记录
+                for (const expense of sampleExpenses) {
+                    await addExpense(expense);
+                }
+                
+                showResult('✅ 示例数据创建成功！包含3个项目、2条入库记录、1条出库记录和1条费用记录。', 'success');
+                checkData();
+                
+            } catch (error) {
+                showResult('❌ 创建示例数据失败：' + error.message, 'error');
+            }
+        }
+        
+        // 检查数据
+        async function checkData() {
+            try {
+                await initDB();
+                
+                const projects = await getAllData('projects');
+                const entries = await getAllData('entries');
+                const outbounds = await getAllData('outbounds');
+                const expenses = await getAllData('expenses');
+                
+                const status = `
+                    📦 项目数量: ${projects.length}
+                    📥 入库记录: ${entries.length}
+                    📤 出库记录: ${outbounds.length}
+                    💰 费用记录: ${expenses.length}
+                `;
+                
+                document.getElementById('dataStatus').innerHTML = `<pre>${status}</pre>`;
+                
+                if (projects.length > 0) {
+                    const preview = `
+最近项目:
+${projects.slice(-3).map(p => `• ${p.name} (${p.unit})`).join('\n')}
+                    `;
+                    showResult('📊 数据检查完成', 'success');
+                    showResult(`<div class="data-preview">${preview}</div>`, 'success');
+                } else {
+                    showResult('⚠️ 未发现任何数据，建议创建示例数据', 'warning');
+                }
+                
+            } catch (error) {
+                showResult('❌ 检查数据失败：' + error.message, 'error');
+            }
+        }
+        
+        // 清空所有数据
+        async function clearAllData() {
+            if (!confirm('确定要清空所有数据吗？此操作不可恢复！')) {
+                return;
+            }
+            
+            try {
+                await initDB();
+                
+                await clearStore('projects');
+                await clearStore('entries');
+                await clearStore('outbounds');
+                await clearStore('expenses');
+                
+                showResult('🗑️ 所有数据已清空', 'success');
+                checkData();
+                
+            } catch (error) {
+                showResult('❌ 清空数据失败：' + error.message, 'error');
+            }
+        }
+        
+        // 显示结果
+        function showResult(message, type = 'success') {
+            const resultDiv = document.getElementById('result');
+            const className = type === 'error' ? 'result error' : 'result';
+            resultDiv.innerHTML = `<div class="${className}">${message}</div>`;
+        }
+        
+        // 页面加载时检查数据
+        window.onload = function() {
+            checkData();
+        };
+    </script>
+</body>
+</html>

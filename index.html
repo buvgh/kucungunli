@@ -1,0 +1,365 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>库存管理系统</title>
+    <meta name="description" content="专业的库存管理解决方案，支持项目管理、库存记录和数据分析">
+    <meta name="theme-color" content="#2563eb">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <meta name="apple-mobile-web-app-title" content="库存管理">
+    <meta name="msapplication-TileColor" content="#2563eb">
+    <meta name="msapplication-config" content="browserconfig.xml">
+    
+    <!-- PWA Manifest -->
+    <link rel="manifest" href="manifest.json">
+    
+    <!-- Icons -->
+    <link rel="icon" href="icon.svg" type="image/svg+xml">
+    <link rel="apple-touch-icon" href="icon-192.png">
+    
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link rel="mask-icon" href="icon.svg" color="#2563eb">
+    
+    <!-- Stylesheets -->
+    <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+    <div id="app">
+        <header>
+            <button class="back-btn hidden" id="back-btn">← 返回</button>
+            <h1 id="main-title">项目列表</h1>
+        </header>
+        
+        <!-- 侧边栏按钮 -->
+        <div class="sidebar">
+            <button id="new-project-btn" class="sidebar-btn">新建项目</button>
+            <button id="statistics-btn" class="sidebar-btn statistics-btn">📊 统计报表</button>
+        </div>
+        
+        <main>
+            <div id="project-list-page">
+                <ul id="project-list"></ul>
+            </div>
+
+            <div id="project-page" class="hidden">
+                <h2 id="project-name"></h2>
+                <div id="project-summary"></div>
+                <div id="add-by-date-container">
+                    <input type="date" id="add-by-date-input">
+                    <button id="add-by-date-btn">按日期添加记录</button>
+                </div>
+                <ul id="date-list"></ul>
+            </div>
+
+            <div id="daily-details-page" class="hidden">
+                <h2 id="date-header"></h2>
+                <div id="daily-summary"></div>
+                <div class="records-container">
+                    <div class="records-column">
+                        <h4>入库记录</h4>
+                        <ul id="entry-records-list"></ul>
+                    </div>
+                    <div class="records-column">
+                        <h4>出库记录</h4>
+                        <ul id="outbound-records-list"></ul>
+                    </div>
+                </div>
+                <div class="expense-section">
+                    <h4>费用记录</h4>
+                    <ul id="expense-records-list"></ul>
+                </div>
+                <div class="fab-buttons">
+                    <button id="add-entry-btn">添加入库</button>
+                    <button id="add-expense-btn">添加费用</button>
+                </div>
+            </div>
+
+            <div id="statistics-page" class="hidden">
+                <h2>📊 统计报表</h2>
+                
+                <!-- 全局品名选择器 -->
+                <div class="global-filter-section">
+                    <div class="global-product-filter">
+                        <label for="global-product-filter">🎯 选择品名：</label>
+                        <select id="global-product-filter">
+                            <option value="all">全部品名</option>
+                        </select>
+                        <span class="filter-description">选择品名后，下方所有统计数据将只显示该品名的相关信息</span>
+                    </div>
+                </div>
+                
+                <div class="statistics-container">
+                    <div class="stats-section">
+                        <h3>📦 入库统计</h3>
+                        <div class="stats-grid">
+                            <div class="stat-card">
+                                <div class="stat-label">总件数</div>
+                                <div class="stat-value" id="total-entry-count">0</div>
+                            </div>
+                            <div class="stat-card">
+                                <div class="stat-label">总重量（斤）</div>
+                                <div class="stat-value" id="total-entry-weight">0</div>
+                            </div>
+                            <div class="stat-card">
+                                <div class="stat-label">总金额（元）</div>
+                                <div class="stat-value" id="total-entry-amount">0</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="stats-section">
+                        <h3>📤 出库统计</h3>
+                        <div class="stats-grid">
+                            <div class="stat-card">
+                                <div class="stat-label">总件数</div>
+                                <div class="stat-value" id="total-outbound-count">0</div>
+                            </div>
+                            <div class="stat-card">
+                                <div class="stat-label">总重量（斤）</div>
+                                <div class="stat-value" id="total-outbound-weight">0</div>
+                            </div>
+                            <div class="stat-card">
+                                <div class="stat-label">总金额（元）</div>
+                                <div class="stat-value" id="total-outbound-amount">0</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="stats-section">
+                        <h3>💰 费用统计</h3>
+                        <div class="stats-grid">
+                            <div class="stat-card">
+                                <div class="stat-label">总费用（元）</div>
+                                <div class="stat-value" id="total-expenses">0</div>
+                            </div>
+                        </div>
+                        <div id="expense-details-stats" class="expense-details-container">
+                            <!-- 费用明细将在这里显示 -->
+                        </div>
+                    </div>
+
+
+
+                    <div class="stats-section">
+                        <h3>💎 价格分类统计</h3>
+                        <div class="price-chart-container">
+                            <canvas id="price-chart" width="400" height="200"></canvas>
+                        </div>
+                        <div id="price-category-stats" class="price-stats-container">
+                            <!-- 价格分类统计将在这里动态生成 -->
+                        </div>
+                    </div>
+
+                    <div class="stats-section">
+                        <h3>⚖️ 重量分类统计</h3>
+                        <div id="weight-category-stats" class="weight-stats-container">
+                            <!-- 重量分类统计将在这里动态生成 -->
+                        </div>
+                    </div>
+
+                    <div class="stats-section">
+                        <h3>📝 名称分类统计</h3>
+                        <div id="name-category-stats" class="name-stats-container">
+                            <!-- 名称分类统计将在这里动态生成 -->
+                        </div>
+                    </div>
+
+                    <div class="stats-section">
+                        <h3>📦 实时库存统计</h3>
+                        <div class="inventory-stats-cards">
+                            <div class="stat-card">
+                                <div class="stat-label">库存件数</div>
+                                <div class="stat-value" id="current-inventory-count">0</div>
+                            </div>
+                            <div class="stat-card">
+                                <div class="stat-label">库存重量（斤）</div>
+                                <div class="stat-value" id="current-inventory-weight">0</div>
+                            </div>
+                            <div class="stat-card">
+                                <div class="stat-label">库存价值（元）</div>
+                                <div class="stat-value" id="current-inventory-value">0</div>
+                            </div>
+                        </div>
+                        <div class="inventory-details-container">
+                            <div id="inventory-details" class="inventory-table">
+                                <!-- 库存明细将在这里显示 -->
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="stats-section">
+                        <h3>📋 项目明细</h3>
+                        <div id="project-details-stats" class="project-stats-container">
+                            <!-- 项目明细统计将在这里动态生成 -->
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <!-- Modals for adding/editing data -->
+    <div id="add-entry-modal" class="modal hidden">
+        <div class="modal-content">
+            <h3>添加入库记录</h3>
+            <form id="add-entry-form">
+                <input type="hidden" id="entry-id">
+                <input type="text" id="item-name" placeholder="物品名称" required>
+                <input type="number" id="item-count" placeholder="入库件数" step="any" required>
+                <input type="number" id="item-weight" placeholder="单件重量（斤）" step="any" required>
+                <input type="number" id="item-price" placeholder="单价（元/斤）" step="any" required>
+                <input type="text" id="item-name-person" placeholder="姓名">
+                <input type="text" id="item-id-card" placeholder="身份证号">
+                <input type="text" id="item-phone" placeholder="电话号码">
+                <textarea id="item-remarks" placeholder="备注"></textarea>
+                <button type="submit">保存</button>
+                <button type="button" class="cancel-btn">取消</button>
+            </form>
+        </div>
+    </div>
+
+    <div id="add-expense-modal" class="modal hidden">
+        <div class="modal-content">
+            <h3>添加费用记录</h3>
+            <form id="add-expense-form">
+                <input type="hidden" id="expense-id">
+                
+                <div class="expense-category-section">
+                    <label>人工费</label>
+                    <input type="number" id="labor-cost" placeholder="人工费金额" step="0.01">
+                    <textarea id="labor-remarks" placeholder="人工费备注"></textarea>
+                </div>
+                
+                <div class="expense-category-section">
+                    <label>代办费</label>
+                    <input type="number" id="agency-cost" placeholder="代办费金额" step="0.01">
+                    <textarea id="agency-remarks" placeholder="代办费备注"></textarea>
+                </div>
+                
+                <div class="expense-category-section">
+                    <label>装车费</label>
+                    <input type="number" id="loading-cost" placeholder="装车费金额" step="0.01">
+                    <textarea id="loading-remarks" placeholder="装车费备注"></textarea>
+                </div>
+                
+                <div class="expense-category-section">
+                    <label>吃饭费用</label>
+                    <input type="number" id="meal-cost" placeholder="吃饭费用金额" step="0.01">
+                    <textarea id="meal-remarks" placeholder="吃饭费用备注"></textarea>
+                </div>
+                
+                <div class="expense-category-section">
+                    <label>加油费用</label>
+                    <input type="number" id="fuel-cost" placeholder="加油费用金额" step="0.01">
+                    <textarea id="fuel-remarks" placeholder="加油费用备注"></textarea>
+                </div>
+                
+                <div class="expense-category-section">
+                    <label>车费</label>
+                    <input type="number" id="transport-cost" placeholder="车费金额" step="0.01">
+                    <textarea id="transport-remarks" placeholder="车费备注"></textarea>
+                </div>
+                
+                <div class="expense-category-section">
+                    <label>包装费用</label>
+                    <input type="number" id="packaging-cost" placeholder="包装费用金额" step="0.01">
+                    <textarea id="packaging-remarks" placeholder="包装费用备注"></textarea>
+                </div>
+                
+                <button type="submit">保存</button>
+                <button type="button" class="cancel-btn">取消</button>
+            </form>
+        </div>
+    </div>
+
+    <!-- Outbound Modal -->
+    <div id="add-outbound-modal" class="modal hidden">
+        <div class="modal-content">
+            <h3>添加出库记录</h3>
+            <form id="add-outbound-form">
+                <input type="hidden" id="outbound-id">
+                <input type="date" id="outbound-date">
+                <input type="text" id="outbound-item-name" placeholder="物品名称">
+                <input type="number" id="outbound-count" placeholder="出库件数" step="any" required>
+                <input type="number" id="outbound-weight" placeholder="单件重量（斤）" step="any">
+                <input type="number" id="outbound-price" placeholder="单价（元/斤）" step="any">
+                <input type="text" id="outbound-buyer" placeholder="买方姓名">
+                <input type="text" id="outbound-buyer-phone" placeholder="买方电话">
+                <textarea id="outbound-remarks" placeholder="备注"></textarea>
+                <button type="submit">保存</button>
+                <button type="button" class="cancel-btn">取消</button>
+            </form>
+        </div>
+    </div>
+    <script type="module" src="/main.js"></script>
+    
+    <!-- PWA Service Worker 注册 -->
+    <script>
+      if ('serviceWorker' in navigator) {
+        window.addEventListener('load', () => {
+          navigator.serviceWorker.register('/sw.js')
+            .then(registration => {
+              console.log('SW 注册成功:', registration.scope);
+              
+              // 检查更新
+              registration.addEventListener('updatefound', () => {
+                const newWorker = registration.installing;
+                newWorker.addEventListener('statechange', () => {
+                  if (newWorker.state === 'installed' && navigator.serviceWorker.controller) {
+                    // 新版本可用，提示用户刷新
+                    if (confirm('发现新版本，是否立即更新？')) {
+                      newWorker.postMessage({ type: 'SKIP_WAITING' });
+                      window.location.reload();
+                    }
+                  }
+                });
+              });
+            })
+            .catch(error => {
+              console.log('SW 注册失败:', error);
+            });
+        });
+        
+        // 监听 SW 控制器变化
+        navigator.serviceWorker.addEventListener('controllerchange', () => {
+          window.location.reload();
+        });
+      }
+      
+      // PWA 安装提示
+      let deferredPrompt;
+      window.addEventListener('beforeinstallprompt', (e) => {
+        e.preventDefault();
+        deferredPrompt = e;
+        
+        // 显示安装按钮（如果需要）
+        const installButton = document.getElementById('install-button');
+        if (installButton) {
+          installButton.style.display = 'block';
+          installButton.addEventListener('click', () => {
+            deferredPrompt.prompt();
+            deferredPrompt.userChoice.then((choiceResult) => {
+              if (choiceResult.outcome === 'accepted') {
+                console.log('用户接受了安装提示');
+              }
+              deferredPrompt = null;
+              installButton.style.display = 'none';
+            });
+          });
+        }
+      });
+      
+      // 检测是否已安装
+      window.addEventListener('appinstalled', () => {
+        console.log('PWA 已安装');
+        const installButton = document.getElementById('install-button');
+        if (installButton) {
+          installButton.style.display = 'none';
+        }
+      });
+    </script>
+</body>
+</html>

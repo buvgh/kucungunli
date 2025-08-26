@@ -1,0 +1,31 @@
+{
+  "pages": [
+    "pages/projects/projects",
+    "pages/project-detail/project-detail",
+    "pages/daily-detail/daily-detail"
+  ],
+  "window": {
+    "backgroundTextStyle": "light",
+    "navigationBarBackgroundColor": "#667eea",
+    "navigationBarTitleText": "库存管理系统",
+    "navigationBarTextStyle": "white",
+    "backgroundColor": "#f8f9fa"
+  },
+  "tabBar": {
+    "color": "#7A7E83",
+    "selectedColor": "#667eea",
+    "borderStyle": "black",
+    "backgroundColor": "#ffffff",
+    "list": [
+      {
+        "pagePath": "pages/projects/projects",
+        "iconPath": "images/home.svg",
+        "selectedIconPath": "images/home-active.svg",
+        "text": "项目管理"
+      }
+    ]
+  },
+  "style": "v2",
+  "sitemapLocation": "sitemap.json",
+  "lazyCodeLoading": "requiredComponents"
+}

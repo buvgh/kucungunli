@@ -1,0 +1,571 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>数据诊断工具</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 20px;
+            background-color: #f5f5f5;
+        }
+        .container {
+            background: white;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+            margin-bottom: 20px;
+        }
+        h1, h2 {
+            color: #333;
+        }
+        .status {
+            padding: 10px;
+            border-radius: 4px;
+            margin: 10px 0;
+        }
+        .success {
+            background-color: #d4edda;
+            color: #155724;
+            border: 1px solid #c3e6cb;
+        }
+        .error {
+            background-color: #f8d7da;
+            color: #721c24;
+            border: 1px solid #f5c6cb;
+        }
+        .warning {
+            background-color: #fff3cd;
+            color: #856404;
+            border: 1px solid #ffeaa7;
+        }
+        .info {
+            background-color: #d1ecf1;
+            color: #0c5460;
+            border: 1px solid #bee5eb;
+        }
+        button {
+            background-color: #007bff;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 4px;
+            cursor: pointer;
+            margin: 5px;
+        }
+        button:hover {
+            background-color: #0056b3;
+        }
+        .data-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin: 10px 0;
+        }
+        .data-table th, .data-table td {
+            border: 1px solid #ddd;
+            padding: 8px;
+            text-align: left;
+        }
+        .data-table th {
+            background-color: #f2f2f2;
+        }
+        .json-display {
+            background-color: #f8f9fa;
+            border: 1px solid #e9ecef;
+            border-radius: 4px;
+            padding: 10px;
+            font-family: monospace;
+            white-space: pre-wrap;
+            max-height: 300px;
+            overflow-y: auto;
+        }
+        .section {
+            margin: 20px 0;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>📊 数据诊断工具</h1>
+        <p>此工具帮助您诊断IndexedDB数据库的状态和数据完整性</p>
+        
+        <div class="section">
+            <h2>🔍 数据库连接状态</h2>
+            <div id="dbStatus" class="status info">正在检查数据库连接...</div>
+            <button onclick="checkDatabaseConnection()">重新检查连接</button>
+        </div>
+
+        <div class="section">
+            <h2>📈 数据统计</h2>
+            <div id="dataStats"></div>
+            <button onclick="refreshDataStats()">刷新统计</button>
+        </div>
+
+        <div class="section">
+            <h2>🗂️ 详细数据内容</h2>
+            <button onclick="showAllData()">显示所有数据</button>
+            <button onclick="exportAllData()">导出所有数据</button>
+            <div id="detailedData"></div>
+        </div>
+
+        <div class="section">
+            <h2>🔧 数据库信息</h2>
+            <div id="dbInfo"></div>
+            <button onclick="showDatabaseInfo()">显示数据库信息</button>
+        </div>
+
+        <div class="section">
+            <h2>🚨 问题诊断</h2>
+            <div id="diagnostics"></div>
+            <button onclick="runDiagnostics()">运行诊断</button>
+        </div>
+
+        <div class="section">
+            <h2>🔄 数据恢复选项</h2>
+            <button onclick="createSampleData()">创建示例数据</button>
+            <button onclick="clearAllData()">清空所有数据</button>
+            <a href="restore-data.html" target="_blank">
+                <button>打开数据恢复工具</button>
+            </a>
+            <a href="rollback-data.html" target="_blank">
+                <button>打开数据回滚工具</button>
+            </a>
+        </div>
+    </div>
+
+    <script>
+        const DB_NAME = 'local-app-db';
+        const DB_VERSION = 3;
+        let db = null;
+
+        // 初始化数据库
+        function initDB() {
+            return new Promise((resolve, reject) => {
+                if (db) {
+                    return resolve(db);
+                }
+
+                const request = indexedDB.open(DB_NAME, DB_VERSION);
+
+                request.onerror = (event) => {
+                    console.error('Database error:', event.target.error);
+                    reject(new Error('Database error'));
+                };
+
+                request.onupgradeneeded = (event) => {
+                    db = event.target.result;
+                    const transaction = event.target.transaction;
+
+                    if (!db.objectStoreNames.contains('projects')) {
+                        db.createObjectStore('projects', { keyPath: 'id', autoIncrement: true });
+                    }
+
+                    let entriesStore;
+                    if (!db.objectStoreNames.contains('entries')) {
+                        entriesStore = db.createObjectStore('entries', { keyPath: 'id', autoIncrement: true });
+                    } else {
+                        entriesStore = transaction.objectStore('entries');
+                    }
+
+                    if (!entriesStore.indexNames.contains('projectId')) {
+                        entriesStore.createIndex('projectId', 'projectId', { unique: false });
+                    }
+                    if (!entriesStore.indexNames.contains('date')) {
+                        entriesStore.createIndex('date', 'date', { unique: false });
+                    }
+
+                    if (!db.objectStoreNames.contains('expenses')) {
+                        const expensesStore = db.createObjectStore('expenses', { keyPath: 'id', autoIncrement: true });
+                        expensesStore.createIndex('projectId', 'projectId', { unique: false });
+                        expensesStore.createIndex('date', 'date', { unique: false });
+                    }
+
+                    if (!db.objectStoreNames.contains('outbounds')) {
+                        const outboundsStore = db.createObjectStore('outbounds', { keyPath: 'id', autoIncrement: true });
+                        outboundsStore.createIndex('projectId', 'projectId', { unique: false });
+                        outboundsStore.createIndex('date', 'date', { unique: false });
+                    }
+                };
+
+                request.onsuccess = (event) => {
+                    db = event.target.result;
+                    resolve(db);
+                };
+            });
+        }
+
+        // 获取所有项目
+        function getAllProjects() {
+            return new Promise((resolve, reject) => {
+                const transaction = db.transaction(['projects'], 'readonly');
+                const store = transaction.objectStore('projects');
+                const request = store.getAll();
+
+                request.onsuccess = () => resolve(request.result);
+                request.onerror = () => reject(request.error);
+            });
+        }
+
+        // 获取所有入库记录
+        function getAllEntries() {
+            return new Promise((resolve, reject) => {
+                const transaction = db.transaction(['entries'], 'readonly');
+                const store = transaction.objectStore('entries');
+                const request = store.getAll();
+
+                request.onsuccess = () => resolve(request.result);
+                request.onerror = () => reject(request.error);
+            });
+        }
+
+        // 获取所有出库记录
+        function getAllOutbounds() {
+            return new Promise((resolve, reject) => {
+                const transaction = db.transaction(['outbounds'], 'readonly');
+                const store = transaction.objectStore('outbounds');
+                const request = store.getAll();
+
+                request.onsuccess = () => resolve(request.result);
+                request.onerror = () => reject(request.error);
+            });
+        }
+
+        // 获取所有费用记录
+        function getAllExpenses() {
+            return new Promise((resolve, reject) => {
+                const transaction = db.transaction(['expenses'], 'readonly');
+                const store = transaction.objectStore('expenses');
+                const request = store.getAll();
+
+                request.onsuccess = () => resolve(request.result);
+                request.onerror = () => reject(request.error);
+            });
+        }
+
+        // 添加项目
+        function addProject(project) {
+            return new Promise((resolve, reject) => {
+                const transaction = db.transaction(['projects'], 'readwrite');
+                const store = transaction.objectStore('projects');
+                const request = store.add(project);
+
+                request.onsuccess = () => resolve(request.result);
+                request.onerror = () => reject(request.error);
+            });
+        }
+
+        // 添加入库记录
+        function addEntry(entry) {
+            return new Promise((resolve, reject) => {
+                const transaction = db.transaction(['entries'], 'readwrite');
+                const store = transaction.objectStore('entries');
+                const request = store.add(entry);
+
+                request.onsuccess = () => resolve(request.result);
+                request.onerror = () => reject(request.error);
+            });
+        }
+
+        // 添加费用记录
+        function addExpense(expense) {
+            return new Promise((resolve, reject) => {
+                const transaction = db.transaction(['expenses'], 'readwrite');
+                const store = transaction.objectStore('expenses');
+                const request = store.add(expense);
+
+                request.onsuccess = () => resolve(request.result);
+                request.onerror = () => reject(request.error);
+            });
+        }
+
+        // 检查数据库连接
+        async function checkDatabaseConnection() {
+            const statusDiv = document.getElementById('dbStatus');
+            try {
+                db = await initDB();
+                statusDiv.className = 'status success';
+                statusDiv.innerHTML = '✅ 数据库连接成功！<br>数据库名称: ' + DB_NAME + '<br>版本: ' + db.version;
+                await refreshDataStats();
+            } catch (error) {
+                statusDiv.className = 'status error';
+                statusDiv.innerHTML = '❌ 数据库连接失败: ' + error.message;
+                console.error('数据库连接错误:', error);
+            }
+        }
+
+        // 刷新数据统计
+        async function refreshDataStats() {
+            const statsDiv = document.getElementById('dataStats');
+            if (!db) {
+                statsDiv.innerHTML = '<div class="status warning">请先连接数据库</div>';
+                return;
+            }
+
+            try {
+                const projects = await getAllProjects();
+                const entries = await getAllEntries();
+                const outbounds = await getAllOutbounds();
+                const expenses = await getAllExpenses();
+
+                statsDiv.innerHTML = `
+                    <table class="data-table">
+                        <tr><th>数据类型</th><th>记录数量</th><th>状态</th></tr>
+                        <tr><td>项目</td><td>${projects.length}</td><td>${projects.length > 0 ? '✅' : '⚠️'}</td></tr>
+                        <tr><td>入库记录</td><td>${entries.length}</td><td>${entries.length > 0 ? '✅' : '⚠️'}</td></tr>
+                        <tr><td>出库记录</td><td>${outbounds.length}</td><td>${outbounds.length > 0 ? '✅' : '⚠️'}</td></tr>
+                        <tr><td>费用记录</td><td>${expenses.length}</td><td>${expenses.length > 0 ? '✅' : '⚠️'}</td></tr>
+                    </table>
+                `;
+            } catch (error) {
+                statsDiv.innerHTML = '<div class="status error">获取数据统计失败: ' + error.message + '</div>';
+            }
+        }
+
+        // 显示所有数据
+        async function showAllData() {
+            const detailedDiv = document.getElementById('detailedData');
+            if (!db) {
+                detailedDiv.innerHTML = '<div class="status warning">请先连接数据库</div>';
+                return;
+            }
+
+            try {
+                const projects = await getAllProjects();
+                const entries = await getAllEntries();
+                const outbounds = await getAllOutbounds();
+                const expenses = await getAllExpenses();
+
+                const allData = {
+                    projects: projects,
+                    entries: entries,
+                    outbounds: outbounds,
+                    expenses: expenses,
+                    timestamp: new Date().toISOString()
+                };
+
+                detailedDiv.innerHTML = `
+                    <h3>完整数据内容</h3>
+                    <div class="json-display">${JSON.stringify(allData, null, 2)}</div>
+                `;
+            } catch (error) {
+                detailedDiv.innerHTML = '<div class="status error">获取详细数据失败: ' + error.message + '</div>';
+            }
+        }
+
+        // 导出所有数据
+        async function exportAllData() {
+            if (!db) {
+                alert('请先连接数据库');
+                return;
+            }
+
+            try {
+                const projects = await getAllProjects();
+                const entries = await getAllEntries();
+                const outbounds = await getAllOutbounds();
+                const expenses = await getAllExpenses();
+
+                const allData = {
+                    projects: projects,
+                    entries: entries,
+                    outbounds: outbounds,
+                    expenses: expenses,
+                    exportTime: new Date().toISOString(),
+                    version: '1.0'
+                };
+
+                const dataStr = JSON.stringify(allData, null, 2);
+                const dataBlob = new Blob([dataStr], {type: 'application/json'});
+                const url = URL.createObjectURL(dataBlob);
+                const link = document.createElement('a');
+                link.href = url;
+                link.download = `inventory-data-${new Date().toISOString().split('T')[0]}.json`;
+                link.click();
+                URL.revokeObjectURL(url);
+
+                alert('数据导出成功！');
+            } catch (error) {
+                alert('导出数据失败: ' + error.message);
+            }
+        }
+
+        // 显示数据库信息
+        async function showDatabaseInfo() {
+            const infoDiv = document.getElementById('dbInfo');
+            
+            try {
+                // 获取所有数据库
+                if ('databases' in indexedDB) {
+                    const databases = await indexedDB.databases();
+                    let dbList = databases.map(db => `${db.name} (版本: ${db.version})`).join('<br>');
+                    
+                    infoDiv.innerHTML = `
+                        <div class="status info">
+                            <strong>浏览器中的所有IndexedDB数据库:</strong><br>
+                            ${dbList || '未找到数据库'}
+                        </div>
+                        <div class="status info">
+                            <strong>当前页面URL:</strong> ${window.location.href}<br>
+                            <strong>域名:</strong> ${window.location.origin}<br>
+                            <strong>用户代理:</strong> ${navigator.userAgent}
+                        </div>
+                    `;
+                } else {
+                    infoDiv.innerHTML = '<div class="status warning">此浏览器不支持数据库枚举功能</div>';
+                }
+            } catch (error) {
+                infoDiv.innerHTML = '<div class="status error">获取数据库信息失败: ' + error.message + '</div>';
+            }
+        }
+
+        // 运行诊断
+        async function runDiagnostics() {
+            const diagnosticsDiv = document.getElementById('diagnostics');
+            let issues = [];
+            let suggestions = [];
+
+            try {
+                // 检查IndexedDB支持
+                if (!window.indexedDB) {
+                    issues.push('浏览器不支持IndexedDB');
+                    suggestions.push('请使用现代浏览器（Chrome、Firefox、Safari、Edge）');
+                }
+
+                // 检查数据库连接
+                if (!db) {
+                    try {
+                        db = await initDB();
+                    } catch (error) {
+                        issues.push('无法连接到数据库: ' + error.message);
+                        suggestions.push('尝试清除浏览器缓存和数据');
+                    }
+                }
+
+                // 检查数据完整性
+                if (db) {
+                    const projects = await getAllProjects();
+                    const entries = await getAllEntries();
+                    const outbounds = await getAllOutbounds();
+                    const expenses = await getAllExpenses();
+
+                    if (projects.length === 0) {
+                        issues.push('没有项目数据');
+                        suggestions.push('创建示例数据或导入备份数据');
+                    }
+
+                    if (entries.length === 0 && outbounds.length === 0) {
+                        issues.push('没有库存记录');
+                        suggestions.push('添加入库或出库记录');
+                    }
+                }
+
+                // 检查本地存储
+                try {
+                    localStorage.setItem('test', 'test');
+                    localStorage.removeItem('test');
+                } catch (error) {
+                    issues.push('本地存储不可用');
+                    suggestions.push('检查浏览器隐私设置，允许本地存储');
+                }
+
+                // 显示诊断结果
+                let resultHtml = '';
+                if (issues.length === 0) {
+                    resultHtml = '<div class="status success">✅ 未发现问题，系统运行正常</div>';
+                } else {
+                    resultHtml = '<div class="status error"><strong>发现的问题:</strong><br>' + 
+                                issues.map(issue => '• ' + issue).join('<br>') + '</div>';
+                    resultHtml += '<div class="status info"><strong>建议解决方案:</strong><br>' + 
+                                 suggestions.map(suggestion => '• ' + suggestion).join('<br>') + '</div>';
+                }
+
+                diagnosticsDiv.innerHTML = resultHtml;
+            } catch (error) {
+                diagnosticsDiv.innerHTML = '<div class="status error">诊断过程中出错: ' + error.message + '</div>';
+            }
+        }
+
+        // 创建示例数据
+        async function createSampleData() {
+            if (!db) {
+                alert('请先连接数据库');
+                return;
+            }
+
+            if (!confirm('这将创建示例数据，确定继续吗？')) {
+                return;
+            }
+
+            try {
+                // 创建示例项目
+                const sampleProject = {
+                    name: '示例项目-' + Date.now(),
+                    description: '这是一个示例项目，用于测试数据功能',
+                    createdAt: new Date().toISOString()
+                };
+                const projectId = await addProject(sampleProject);
+
+                // 创建示例入库记录
+                const sampleEntry = {
+                    projectId: projectId,
+                    productName: '示例商品',
+                    quantity: 100,
+                    price: 50.00,
+                    weight: 10.5,
+                    date: new Date().toISOString().split('T')[0],
+                    createdAt: new Date().toISOString()
+                };
+                await addEntry(sampleEntry);
+
+                // 创建示例费用记录
+                const sampleExpense = {
+                    projectId: projectId,
+                    description: '示例费用',
+                    amount: 200.00,
+                    date: new Date().toISOString().split('T')[0],
+                    createdAt: new Date().toISOString()
+                };
+                await addExpense(sampleExpense);
+
+                alert('示例数据创建成功！');
+                await refreshDataStats();
+            } catch (error) {
+                alert('创建示例数据失败: ' + error.message);
+            }
+        }
+
+        // 清空所有数据
+        async function clearAllData() {
+            if (!db) {
+                alert('请先连接数据库');
+                return;
+            }
+
+            if (!confirm('这将删除所有数据，此操作不可恢复！确定继续吗？')) {
+                return;
+            }
+
+            try {
+                // 清空所有对象存储
+                const transaction = db.transaction(['projects', 'entries', 'outbounds', 'expenses'], 'readwrite');
+                await transaction.objectStore('projects').clear();
+                await transaction.objectStore('entries').clear();
+                await transaction.objectStore('outbounds').clear();
+                await transaction.objectStore('expenses').clear();
+                await transaction.complete;
+
+                alert('所有数据已清空！');
+                await refreshDataStats();
+            } catch (error) {
+                alert('清空数据失败: ' + error.message);
+            }
+        }
+
+        // 页面加载时自动检查数据库连接
+        window.addEventListener('load', checkDatabaseConnection);
+    </script>
+</body>
+</html>

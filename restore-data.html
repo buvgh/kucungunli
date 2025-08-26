@@ -1,0 +1,345 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>数据恢复工具</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            margin: 20px;
+            background-color: #f5f5f5;
+        }
+        .container {
+            max-width: 800px;
+            margin: 0 auto;
+            background: white;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        .section {
+            margin-bottom: 20px;
+            padding: 15px;
+            border: 1px solid #ddd;
+            border-radius: 5px;
+        }
+        button {
+            background: #28a745;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 5px;
+            cursor: pointer;
+            margin-right: 10px;
+            margin-bottom: 10px;
+        }
+        button:hover {
+            background: #218838;
+        }
+        .danger {
+            background: #dc3545;
+        }
+        .danger:hover {
+            background: #c82333;
+        }
+        .info {
+            background: #17a2b8;
+        }
+        .info:hover {
+            background: #138496;
+        }
+        .status {
+            margin-top: 10px;
+            padding: 10px;
+            border-radius: 5px;
+            background: #f8f9fa;
+        }
+        .success {
+            background: #d4edda;
+            color: #155724;
+            border: 1px solid #c3e6cb;
+        }
+        .error {
+            background: #f8d7da;
+            color: #721c24;
+            border: 1px solid #f5c6cb;
+        }
+        textarea {
+            width: 100%;
+            height: 200px;
+            margin: 10px 0;
+            padding: 10px;
+            border: 1px solid #ddd;
+            border-radius: 5px;
+            font-family: monospace;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>库存管理系统 - 数据恢复工具</h1>
+        
+        <div class="section">
+            <h3>快速操作</h3>
+            <button onclick="location.href='check-data.html'" class="info">检查数据状态</button>
+            <button onclick="location.href='index.html'" class="info">返回主页</button>
+            <button onclick="createSampleData()">创建示例数据</button>
+            <button onclick="exportData()" class="info">导出数据</button>
+        </div>
+        
+        <div class="section">
+            <h3>数据导入</h3>
+            <textarea id="importData" placeholder="粘贴导出的JSON数据到这里..."></textarea>
+            <button onclick="importData()">导入数据</button>
+            <button onclick="clearAllData()" class="danger">清空所有数据</button>
+        </div>
+        
+        <div id="status" class="status"></div>
+    </div>
+
+    <script type="module">
+        import { openDB, addProject, addEntry, addOutbound, addExpense, getProjects, getEntries, getOutbounds, getExpenses } from './db.js';
+        
+        function showStatus(message, isError = false) {
+            const statusDiv = document.getElementById('status');
+            statusDiv.textContent = message;
+            statusDiv.className = isError ? 'status error' : 'status success';
+        }
+        
+        window.createSampleData = async function() {
+            try {
+                await openDB();
+                
+                // 创建示例项目
+                const project1Id = await addProject('示例项目A - 建材采购');
+                const project2Id = await addProject('示例项目B - 设备租赁');
+                
+                // 创建示例入库记录
+                await addEntry({
+                    projectId: project1Id,
+                    name: '水泥',
+                    quantity: 100,
+                    unit: '袋',
+                    price: 25.5,
+                    date: '2024-01-15',
+                    remarks: '优质硅酸盐水泥',
+                    personName: '张三',
+                    idCard: '123456789012345678',
+                    phone: '13800138000'
+                });
+                
+                await addEntry({
+                    projectId: project1Id,
+                    name: '钢筋',
+                    quantity: 50,
+                    unit: '根',
+                    price: 45.8,
+                    date: '2024-01-16',
+                    remarks: 'HRB400钢筋',
+                    personName: '李四',
+                    idCard: '123456789012345679',
+                    phone: '13800138001'
+                });
+                
+                await addEntry({
+                    projectId: project2Id,
+                    name: '挖掘机',
+                    quantity: 2,
+                    unit: '台',
+                    price: 800,
+                    date: '2024-01-17',
+                    remarks: '小松PC200型挖掘机',
+                    personName: '王五',
+                    idCard: '123456789012345680',
+                    phone: '13800138002'
+                });
+                
+                // 创建示例出库记录
+                await addOutbound({
+                    projectId: project1Id,
+                    name: '水泥',
+                    quantity: 20,
+                    unit: '袋',
+                    price: 25.5,
+                    date: '2024-01-20',
+                    remarks: '用于基础浇筑',
+                    personName: '赵六',
+                    idCard: '123456789012345681',
+                    phone: '13800138003'
+                });
+                
+                await addOutbound({
+                    projectId: project2Id,
+                    name: '挖掘机',
+                    quantity: 1,
+                    unit: '台',
+                    price: 800,
+                    date: '2024-01-21',
+                    remarks: '归还设备',
+                    personName: '孙七',
+                    idCard: '123456789012345682',
+                    phone: '13800138004'
+                });
+                
+                // 创建示例费用记录
+                await addExpense({
+                    projectId: project1Id,
+                    description: '运输费用',
+                    amount: 500,
+                    date: '2024-01-15',
+                    category: '运输'
+                });
+                
+                await addExpense({
+                    projectId: project1Id,
+                    description: '人工费用',
+                    amount: 1200,
+                    date: '2024-01-16',
+                    category: '人工'
+                });
+                
+                await addExpense({
+                    projectId: project2Id,
+                    description: '设备维护费',
+                    amount: 300,
+                    date: '2024-01-17',
+                    category: '维护'
+                });
+                
+                showStatus('示例数据创建成功！包含2个项目、3条入库记录、2条出库记录、3条费用记录。');
+                
+            } catch (error) {
+                showStatus('创建示例数据失败: ' + error.message, true);
+                console.error('创建示例数据错误:', error);
+            }
+        };
+        
+        window.exportData = async function() {
+            try {
+                await openDB();
+                
+                const projects = await getProjects();
+                let allEntries = [];
+                let allOutbounds = [];
+                let allExpenses = [];
+                
+                for (const project of projects) {
+                    const entries = await getEntries(project.id);
+                    const outbounds = await getOutbounds(project.id);
+                    const expenses = await getExpenses(project.id);
+                    
+                    allEntries = allEntries.concat(entries);
+                    allOutbounds = allOutbounds.concat(outbounds);
+                    allExpenses = allExpenses.concat(expenses);
+                }
+                
+                const exportData = {
+                    projects,
+                    entries: allEntries,
+                    outbounds: allOutbounds,
+                    expenses: allExpenses,
+                    exportDate: new Date().toISOString()
+                };
+                
+                document.getElementById('importData').value = JSON.stringify(exportData, null, 2);
+                showStatus('数据导出成功！已显示在下方文本框中，请复制保存。');
+                
+            } catch (error) {
+                showStatus('导出数据失败: ' + error.message, true);
+                console.error('导出数据错误:', error);
+            }
+        };
+        
+        window.importData = async function() {
+            try {
+                const jsonData = document.getElementById('importData').value.trim();
+                if (!jsonData) {
+                    showStatus('请先粘贴要导入的数据！', true);
+                    return;
+                }
+                
+                const data = JSON.parse(jsonData);
+                
+                if (!data.projects || !Array.isArray(data.projects)) {
+                    showStatus('数据格式错误：缺少项目数据！', true);
+                    return;
+                }
+                
+                await openDB();
+                
+                // 清空现有数据
+                const deleteRequest = indexedDB.deleteDatabase('local-app-db');
+                await new Promise((resolve, reject) => {
+                    deleteRequest.onsuccess = resolve;
+                    deleteRequest.onerror = reject;
+                });
+                
+                // 重新打开数据库
+                await openDB();
+                
+                // 导入项目
+                const projectIdMap = new Map();
+                for (const project of data.projects) {
+                    const newId = await addProject(project.name);
+                    projectIdMap.set(project.id, newId);
+                }
+                
+                // 导入入库记录
+                if (data.entries && Array.isArray(data.entries)) {
+                    for (const entry of data.entries) {
+                        const newEntry = { ...entry };
+                        newEntry.projectId = projectIdMap.get(entry.projectId);
+                        delete newEntry.id;
+                        await addEntry(newEntry);
+                    }
+                }
+                
+                // 导入出库记录
+                if (data.outbounds && Array.isArray(data.outbounds)) {
+                    for (const outbound of data.outbounds) {
+                        const newOutbound = { ...outbound };
+                        newOutbound.projectId = projectIdMap.get(outbound.projectId);
+                        delete newOutbound.id;
+                        await addOutbound(newOutbound);
+                    }
+                }
+                
+                // 导入费用记录
+                if (data.expenses && Array.isArray(data.expenses)) {
+                    for (const expense of data.expenses) {
+                        const newExpense = { ...expense };
+                        newExpense.projectId = projectIdMap.get(expense.projectId);
+                        delete newExpense.id;
+                        await addExpense(newExpense);
+                    }
+                }
+                
+                showStatus('数据导入成功！');
+                
+            } catch (error) {
+                showStatus('导入数据失败: ' + error.message, true);
+                console.error('导入数据错误:', error);
+            }
+        };
+        
+        window.clearAllData = async function() {
+            if (!confirm('确定要清空所有数据吗？此操作不可恢复！')) {
+                return;
+            }
+            
+            try {
+                const deleteRequest = indexedDB.deleteDatabase('local-app-db');
+                deleteRequest.onsuccess = function() {
+                    showStatus('所有数据已清空！');
+                };
+                deleteRequest.onerror = function() {
+                    showStatus('清空数据失败！', true);
+                };
+            } catch (error) {
+                showStatus('清空数据时出错: ' + error.message, true);
+            }
+        };
+    </script>
+</body>
+</html>

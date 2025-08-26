@@ -1,0 +1,388 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>完整数据备份工具</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            margin: 20px;
+            background-color: #f5f5f5;
+        }
+        .container {
+            max-width: 800px;
+            margin: 0 auto;
+            background: white;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        .section {
+            margin-bottom: 20px;
+            padding: 15px;
+            border: 1px solid #ddd;
+            border-radius: 5px;
+        }
+        .backup-option {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 15px;
+            margin: 10px 0;
+            background: #f8f9fa;
+            border-radius: 5px;
+            border: 1px solid #e9ecef;
+        }
+        .backup-info {
+            flex: 1;
+        }
+        .backup-title {
+            font-weight: bold;
+            color: #007bff;
+            margin-bottom: 5px;
+        }
+        .backup-description {
+            font-size: 14px;
+            color: #666;
+        }
+        button {
+            background: #007bff;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 14px;
+            margin: 5px;
+        }
+        button:hover {
+            background: #0056b3;
+        }
+        .btn-success {
+            background: #28a745;
+        }
+        .btn-success:hover {
+            background: #218838;
+        }
+        .btn-warning {
+            background: #ffc107;
+            color: #212529;
+        }
+        .btn-warning:hover {
+            background: #e0a800;
+        }
+        .btn-info {
+            background: #17a2b8;
+        }
+        .btn-info:hover {
+            background: #138496;
+        }
+        .status {
+            margin-top: 10px;
+            padding: 15px;
+            border-radius: 5px;
+            background: #f8f9fa;
+            display: none;
+        }
+        .success {
+            background: #d4edda;
+            color: #155724;
+            border: 1px solid #c3e6cb;
+        }
+        .error {
+            background: #f8d7da;
+            color: #721c24;
+            border: 1px solid #f5c6cb;
+        }
+        .data-summary {
+            background: #e7f3ff;
+            border: 2px solid #007bff;
+            padding: 15px;
+            border-radius: 5px;
+            margin: 10px 0;
+        }
+        .summary-item {
+            display: inline-block;
+            margin: 5px 15px 5px 0;
+            font-weight: bold;
+        }
+        .download-link {
+            display: none;
+            margin-top: 10px;
+            padding: 10px;
+            background: #d1ecf1;
+            border: 1px solid #bee5eb;
+            border-radius: 5px;
+        }
+        .download-link a {
+            color: #0c5460;
+            text-decoration: none;
+            font-weight: bold;
+        }
+        .download-link a:hover {
+            text-decoration: underline;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>📦 完整数据备份工具</h1>
+        <p>这个工具可以帮您创建完整的数据备份，包括所有项目、入库记录、出库记录和费用记录。</p>
+        
+        <div class="section">
+            <h3>📊 当前数据概览</h3>
+            <div id="dataSummary" class="data-summary">
+                <div>正在加载数据统计...</div>
+            </div>
+        </div>
+        
+        <div class="section">
+            <h3>🔧 备份选项</h3>
+            
+            <div class="backup-option">
+                <div class="backup-info">
+                    <div class="backup-title">💾 创建本地备份</div>
+                    <div class="backup-description">在浏览器本地存储中创建备份，可通过数据回滚工具恢复</div>
+                </div>
+                <button onclick="createLocalBackup()" class="btn-success">创建本地备份</button>
+            </div>
+            
+            <div class="backup-option">
+                <div class="backup-info">
+                    <div class="backup-title">📁 导出JSON文件</div>
+                    <div class="backup-description">将所有数据导出为JSON文件，可保存到电脑或云盘</div>
+                </div>
+                <button onclick="exportToFile()" class="btn-info">导出JSON文件</button>
+            </div>
+            
+            <div class="backup-option">
+                <div class="backup-info">
+                    <div class="backup-title">📋 复制备份数据</div>
+                    <div class="backup-description">将备份数据复制到剪贴板，可粘贴到文本文件保存</div>
+                </div>
+                <button onclick="copyBackupData()" class="btn-warning">复制到剪贴板</button>
+            </div>
+            
+            <div class="backup-option">
+                <div class="backup-info">
+                    <div class="backup-title">🔄 完整备份（推荐）</div>
+                    <div class="backup-description">同时执行本地备份和文件导出，确保数据安全</div>
+                </div>
+                <button onclick="fullBackup()" class="btn-success">完整备份</button>
+            </div>
+        </div>
+        
+        <div class="section">
+            <h3>🔗 快速导航</h3>
+            <button onclick="location.href='rollback-data.html'" class="btn-info">数据回滚工具</button>
+            <button onclick="location.href='restore-data.html'" class="btn-warning">数据恢复工具</button>
+            <button onclick="location.href='check-data.html'">数据状态检查</button>
+            <button onclick="location.href='index.html'">返回主页</button>
+        </div>
+        
+        <div id="downloadLink" class="download-link">
+            <strong>📥 下载链接：</strong>
+            <a id="downloadAnchor" href="#" download="">点击下载备份文件</a>
+        </div>
+        
+        <div id="status" class="status"></div>
+    </div>
+
+    <script type="module">
+        import { openDB, getProjects, getEntries, getOutbounds, getExpenses } from './db.js';
+        
+        const BACKUP_KEY = 'inventory_backups';
+        
+        function showStatus(message, type = 'success') {
+            const statusDiv = document.getElementById('status');
+            statusDiv.textContent = message;
+            statusDiv.className = `status ${type}`;
+            statusDiv.style.display = 'block';
+            
+            // 3秒后自动隐藏
+            setTimeout(() => {
+                statusDiv.style.display = 'none';
+            }, 3000);
+        }
+        
+        async function loadDataSummary() {
+            try {
+                await openDB();
+                
+                const projects = await getProjects();
+                let totalEntries = 0;
+                let totalOutbounds = 0;
+                let totalExpenses = 0;
+                
+                for (const project of projects) {
+                    const entries = await getEntries(project.id);
+                    const outbounds = await getOutbounds(project.id);
+                    const expenses = await getExpenses(project.id);
+                    
+                    totalEntries += entries.length;
+                    totalOutbounds += outbounds.length;
+                    totalExpenses += expenses.length;
+                }
+                
+                const summaryDiv = document.getElementById('dataSummary');
+                summaryDiv.innerHTML = `
+                    <div class="summary-item">📁 项目: ${projects.length}个</div>
+                    <div class="summary-item">📦 入库记录: ${totalEntries}条</div>
+                    <div class="summary-item">📤 出库记录: ${totalOutbounds}条</div>
+                    <div class="summary-item">💰 费用记录: ${totalExpenses}条</div>
+                    <div style="margin-top: 10px; font-size: 12px; color: #666;">
+                        最后更新: ${new Date().toLocaleString('zh-CN')}
+                    </div>
+                `;
+                
+            } catch (error) {
+                const summaryDiv = document.getElementById('dataSummary');
+                summaryDiv.innerHTML = '<div style="color: #dc3545;">❌ 加载数据失败: ' + error.message + '</div>';
+            }
+        }
+        
+        async function getAllData() {
+            await openDB();
+            
+            const projects = await getProjects();
+            let allEntries = [];
+            let allOutbounds = [];
+            let allExpenses = [];
+            
+            for (const project of projects) {
+                const entries = await getEntries(project.id);
+                const outbounds = await getOutbounds(project.id);
+                const expenses = await getExpenses(project.id);
+                
+                allEntries = allEntries.concat(entries);
+                allOutbounds = allOutbounds.concat(outbounds);
+                allExpenses = allExpenses.concat(expenses);
+            }
+            
+            return {
+                backupInfo: {
+                    version: '1.0',
+                    createdAt: new Date().toISOString(),
+                    createdBy: '库存管理系统备份工具',
+                    description: '完整数据备份，包含所有项目、入库、出库和费用记录'
+                },
+                projects,
+                entries: allEntries,
+                outbounds: allOutbounds,
+                expenses: allExpenses,
+                summary: {
+                    projects: projects.length,
+                    entries: allEntries.length,
+                    outbounds: allOutbounds.length,
+                    expenses: allExpenses.length
+                }
+            };
+        }
+        
+        window.createLocalBackup = async function() {
+            try {
+                const backupData = await getAllData();
+                
+                // 保存到localStorage
+                const existingBackups = JSON.parse(localStorage.getItem(BACKUP_KEY) || '[]');
+                const newBackup = {
+                    id: Date.now().toString(),
+                    date: new Date().toISOString(),
+                    ...backupData
+                };
+                
+                existingBackups.unshift(newBackup);
+                
+                // 只保留最近10个备份
+                if (existingBackups.length > 10) {
+                    existingBackups.splice(10);
+                }
+                
+                localStorage.setItem(BACKUP_KEY, JSON.stringify(existingBackups));
+                
+                showStatus('✅ 本地备份创建成功！可通过数据回滚工具查看和恢复。', 'success');
+                
+            } catch (error) {
+                showStatus('❌ 创建本地备份失败: ' + error.message, 'error');
+                console.error('创建本地备份错误:', error);
+            }
+        };
+        
+        window.exportToFile = async function() {
+            try {
+                const backupData = await getAllData();
+                
+                const jsonString = JSON.stringify(backupData, null, 2);
+                const blob = new Blob([jsonString], { type: 'application/json' });
+                const url = URL.createObjectURL(blob);
+                
+                const filename = `库存管理系统备份_${new Date().toISOString().slice(0, 19).replace(/:/g, '-')}.json`;
+                
+                const downloadLink = document.getElementById('downloadLink');
+                const downloadAnchor = document.getElementById('downloadAnchor');
+                
+                downloadAnchor.href = url;
+                downloadAnchor.download = filename;
+                downloadAnchor.textContent = filename;
+                
+                downloadLink.style.display = 'block';
+                
+                // 自动触发下载
+                downloadAnchor.click();
+                
+                showStatus('✅ 备份文件已生成！请查看下载链接。', 'success');
+                
+                // 5秒后清理URL
+                setTimeout(() => {
+                    URL.revokeObjectURL(url);
+                }, 5000);
+                
+            } catch (error) {
+                showStatus('❌ 导出文件失败: ' + error.message, 'error');
+                console.error('导出文件错误:', error);
+            }
+        };
+        
+        window.copyBackupData = async function() {
+            try {
+                const backupData = await getAllData();
+                const jsonString = JSON.stringify(backupData, null, 2);
+                
+                await navigator.clipboard.writeText(jsonString);
+                showStatus('✅ 备份数据已复制到剪贴板！可粘贴到文本文件保存。', 'success');
+                
+            } catch (error) {
+                showStatus('❌ 复制到剪贴板失败: ' + error.message, 'error');
+                console.error('复制错误:', error);
+            }
+        };
+        
+        window.fullBackup = async function() {
+            try {
+                showStatus('🔄 正在执行完整备份...', 'success');
+                
+                // 创建本地备份
+                await createLocalBackup();
+                
+                // 等待1秒
+                await new Promise(resolve => setTimeout(resolve, 1000));
+                
+                // 导出文件
+                await exportToFile();
+                
+                showStatus('✅ 完整备份完成！已创建本地备份并生成下载文件。', 'success');
+                
+            } catch (error) {
+                showStatus('❌ 完整备份失败: ' + error.message, 'error');
+                console.error('完整备份错误:', error);
+            }
+        };
+        
+        // 页面加载时初始化
+        window.addEventListener('load', function() {
+            loadDataSummary();
+        });
+    </script>
+</body>
+</html>

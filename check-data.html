@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>数据检查工具</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            margin: 20px;
+            background-color: #f5f5f5;
+        }
+        .container {
+            max-width: 800px;
+            margin: 0 auto;
+            background: white;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        .section {
+            margin-bottom: 20px;
+            padding: 15px;
+            border: 1px solid #ddd;
+            border-radius: 5px;
+        }
+        .section h3 {
+            margin-top: 0;
+            color: #333;
+        }
+        .data-list {
+            max-height: 200px;
+            overflow-y: auto;
+            background: #f9f9f9;
+            padding: 10px;
+            border-radius: 3px;
+        }
+        .data-item {
+            margin-bottom: 5px;
+            padding: 5px;
+            background: white;
+            border-radius: 3px;
+            font-size: 12px;
+        }
+        .count {
+            font-weight: bold;
+            color: #007bff;
+        }
+        button {
+            background: #007bff;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 5px;
+            cursor: pointer;
+            margin-right: 10px;
+        }
+        button:hover {
+            background: #0056b3;
+        }
+        .error {
+            color: red;
+            font-weight: bold;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>库存管理系统 - 数据检查工具</h1>
+        
+        <button onclick="checkAllData()">检查所有数据</button>
+        <button onclick="clearAllData()">清空所有数据</button>
+        <button onclick="location.href='index.html'">返回主页</button>
+        
+        <div class="section">
+            <h3>项目数据 <span id="projectCount" class="count"></span></h3>
+            <div id="projectData" class="data-list"></div>
+        </div>
+        
+        <div class="section">
+            <h3>入库记录 <span id="entryCount" class="count"></span></h3>
+            <div id="entryData" class="data-list"></div>
+        </div>
+        
+        <div class="section">
+            <h3>出库记录 <span id="outboundCount" class="count"></span></h3>
+            <div id="outboundData" class="data-list"></div>
+        </div>
+        
+        <div class="section">
+            <h3>费用记录 <span id="expenseCount" class="count"></span></h3>
+            <div id="expenseData" class="data-list"></div>
+        </div>
+        
+        <div id="errorMsg" class="error"></div>
+    </div>
+
+    <script type="module">
+        import { openDB, getProjects, getEntries, getOutbounds, getExpenses } from './db.js';
+        
+        window.checkAllData = async function() {
+            try {
+                document.getElementById('errorMsg').textContent = '';
+                
+                // 打开数据库
+                await openDB();
+                
+                // 检查项目数据
+                const projects = await getProjects();
+                document.getElementById('projectCount').textContent = `(${projects.length} 个项目)`;
+                const projectDiv = document.getElementById('projectData');
+                projectDiv.innerHTML = projects.map(p => 
+                    `<div class="data-item">ID: ${p.id}, 名称: ${p.name}</div>`
+                ).join('');
+                
+                // 检查入库记录
+                let allEntries = [];
+                for (const project of projects) {
+                    const entries = await getEntries(project.id);
+                    allEntries = allEntries.concat(entries);
+                }
+                document.getElementById('entryCount').textContent = `(${allEntries.length} 条记录)`;
+                const entryDiv = document.getElementById('entryData');
+                entryDiv.innerHTML = allEntries.slice(0, 20).map(e => 
+                    `<div class="data-item">项目${e.projectId}: ${e.name} - ${e.quantity}${e.unit} - ¥${e.price}</div>`
+                ).join('') + (allEntries.length > 20 ? '<div class="data-item">... 还有更多记录</div>' : '');
+                
+                // 检查出库记录
+                let allOutbounds = [];
+                for (const project of projects) {
+                    const outbounds = await getOutbounds(project.id);
+                    allOutbounds = allOutbounds.concat(outbounds);
+                }
+                document.getElementById('outboundCount').textContent = `(${allOutbounds.length} 条记录)`;
+                const outboundDiv = document.getElementById('outboundData');
+                outboundDiv.innerHTML = allOutbounds.slice(0, 20).map(o => 
+                    `<div class="data-item">项目${o.projectId}: ${o.name} - ${o.quantity}${o.unit} - ¥${o.price}</div>`
+                ).join('') + (allOutbounds.length > 20 ? '<div class="data-item">... 还有更多记录</div>' : '');
+                
+                // 检查费用记录
+                let allExpenses = [];
+                for (const project of projects) {
+                    const expenses = await getExpenses(project.id);
+                    allExpenses = allExpenses.concat(expenses);
+                }
+                document.getElementById('expenseCount').textContent = `(${allExpenses.length} 条记录)`;
+                const expenseDiv = document.getElementById('expenseData');
+                expenseDiv.innerHTML = allExpenses.slice(0, 20).map(e => 
+                    `<div class="data-item">项目${e.projectId}: ${e.description} - ¥${e.amount}</div>`
+                ).join('') + (allExpenses.length > 20 ? '<div class="data-item">... 还有更多记录</div>' : '');
+                
+            } catch (error) {
+                document.getElementById('errorMsg').textContent = '检查数据时出错: ' + error.message;
+                console.error('数据检查错误:', error);
+            }
+        };
+        
+        window.clearAllData = async function() {
+            if (!confirm('确定要清空所有数据吗？此操作不可恢复！')) {
+                return;
+            }
+            
+            try {
+                // 删除IndexedDB数据库
+                const deleteRequest = indexedDB.deleteDatabase('local-app-db');
+                deleteRequest.onsuccess = function() {
+                    alert('所有数据已清空！');
+                    location.reload();
+                };
+                deleteRequest.onerror = function() {
+                    alert('清空数据失败！');
+                };
+            } catch (error) {
+                document.getElementById('errorMsg').textContent = '清空数据时出错: ' + error.message;
+            }
+        };
+        
+        // 页面加载时自动检查数据
+        window.addEventListener('load', checkAllData);
+    </script>
+</body>
+</html>

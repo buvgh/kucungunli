@@ -1,0 +1,75 @@
+<!--pages/projects/projects.wxml-->
+<view class="container">
+  <!-- 头部统计 -->
+  <view class="stats-section">
+    <view class="stat-card">
+      <view class="stat-title">总项目数</view>
+      <view class="stat-value">{{totalProjects}}</view>
+      <view class="stat-subtitle">个项目</view>
+    </view>
+    
+    <view class="summary-cards">
+      <view class="summary-card">
+        <view class="summary-title">累计斤数</view>
+        <view class="summary-value">{{totalWeight}}</view>
+        <view class="summary-unit">斤</view>
+      </view>
+      
+      <view class="summary-card">
+        <view class="summary-title">累计金额</view>
+        <view class="summary-value">{{totalAmount}}</view>
+        <view class="summary-unit">元</view>
+      </view>
+      
+      <view class="summary-card">
+        <view class="summary-title">总支出</view>
+        <view class="summary-value">{{totalExpense}}</view>
+        <view class="summary-unit">元</view>
+      </view>
+    </view>
+  </view>
+
+  <!-- 项目列表 -->
+  <view class="projects-section">
+    <view class="section-header">
+      <text class="section-title">项目列表</text>
+      <button class="btn-primary" bindtap="showAddProjectModal">新建项目</button>
+    </view>
+    
+    <view wx:if="{{projects.length === 0}}" class="empty-state">
+      <view class="empty-state-icon">📦</view>
+      <view class="empty-state-title">暂无项目</view>
+      <view class="empty-state-desc">点击上方按钮创建您的第一个项目</view>
+    </view>
+    
+    <view wx:else>
+      <view wx:for="{{projects}}" wx:key="id" class="list-item" bindtap="goToProject" data-id="{{item.id}}" data-name="{{item.name}}">
+        <view class="list-item-content">
+          <view class="list-item-title">{{item.name}}</view>
+          <view class="list-item-subtitle">创建时间: {{item.createdAt}}</view>
+        </view>
+        <view class="list-item-actions">
+          <button class="btn-secondary" size="mini" bindtap="editProject" data-id="{{item.id}}" data-name="{{item.name}}">编辑</button>
+          <button class="btn-danger" size="mini" bindtap="deleteProject" data-id="{{item.id}}" data-name="{{item.name}}">删除</button>
+        </view>
+      </view>
+    </view>
+  </view>
+</view>
+
+<!-- 新建项目模态框 -->
+<view wx:if="{{showModal}}" class="modal-mask" bindtap="hideModal">
+  <view class="modal-content" catchtap="stopPropagation">
+    <view class="modal-header">{{modalTitle}}</view>
+    
+    <view class="input-group">
+      <label class="input-label">项目名称</label>
+      <input class="input-field" placeholder="请输入项目名称" value="{{projectName}}" bindinput="onProjectNameInput" />
+    </view>
+    
+    <view class="modal-actions">
+      <button class="btn-secondary" bindtap="hideModal">取消</button>
+      <button class="btn-primary" bindtap="saveProject">保存</button>
+    </view>
+  </view>
+</view>

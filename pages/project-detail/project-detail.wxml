@@ -1,0 +1,177 @@
+<!--pages/project-detail/project-detail.wxml-->
+<view class="container">
+  <!-- 项目统计 -->
+  <view class="stats-section">
+    <view class="project-header">
+      <view class="project-title">{{projectName}}</view>
+    </view>
+    
+    <view class="stats-grid">
+      <view class="stat-item">
+        <view class="stat-label">总斤数</view>
+        <view class="stat-value">{{totalWeight}}</view>
+      </view>
+      <view class="stat-item">
+        <view class="stat-label">总金额</view>
+        <view class="stat-value">{{totalAmount}}</view>
+      </view>
+      <view class="stat-item">
+        <view class="stat-label">出库斤数</view>
+        <view class="stat-value">{{outboundWeight}}</view>
+      </view>
+      <view class="stat-item">
+        <view class="stat-label">出库金额</view>
+        <view class="stat-value">{{outboundAmount}}</view>
+      </view>
+      <view class="stat-item">
+        <view class="stat-label">当前库存</view>
+        <view class="stat-value">{{currentWeight}}</view>
+      </view>
+      <view class="stat-item">
+        <view class="stat-label">库存价值</view>
+        <view class="stat-value">{{currentValue}}</view>
+      </view>
+      <view class="stat-item">
+        <view class="stat-label">总支出</view>
+        <view class="stat-value">{{totalExpense}}</view>
+      </view>
+      <view class="stat-item">
+        <view class="stat-label">净收益</view>
+        <view class="stat-value">{{netProfit}}</view>
+      </view>
+    </view>
+  </view>
+
+  <!-- 操作按钮 -->
+  <view class="actions-section">
+    <button class="btn-primary" bindtap="showEntryModal">添加入库</button>
+    <button class="btn-primary" bindtap="showExpenseModal">添加费用</button>
+    <button class="btn-primary" bindtap="showOutboundModal">添加出库</button>
+  </view>
+
+  <!-- 日期列表 -->
+  <view class="dates-section">
+    <view class="section-title">记录日期</view>
+    
+    <view wx:if="{{dates.length === 0}}" class="empty-state">
+      <view class="empty-state-icon">📅</view>
+      <view class="empty-state-title">暂无记录</view>
+      <view class="empty-state-desc">点击上方按钮添加第一条记录</view>
+    </view>
+    
+    <view wx:else>
+      <view wx:for="{{dates}}" wx:key="date" class="date-item" bindtap="goToDateDetail" data-date="{{item.date}}">
+        <view class="date-info">
+          <view class="date-text">{{item.date}}</view>
+          <view class="date-summary">
+            入库: {{item.entryCount}}条 | 费用: {{item.expenseCount}}条 | 出库: {{item.outboundCount}}条
+          </view>
+        </view>
+        <view class="date-arrow">></view>
+      </view>
+    </view>
+  </view>
+</view>
+
+<!-- 入库模态框 -->
+<view wx:if="{{showEntryModal}}" class="modal-mask" bindtap="hideEntryModal">
+  <view class="modal-content" catchtap="stopPropagation">
+    <view class="modal-header">添加入库记录</view>
+    
+    <view class="input-group">
+      <label class="input-label">品名</label>
+      <input class="input-field" placeholder="请输入品名" value="{{entryForm.itemName}}" bindinput="onEntryInput" data-field="itemName" />
+    </view>
+    
+    <view class="input-group">
+      <label class="input-label">斤数</label>
+      <input class="input-field" type="digit" placeholder="请输入斤数" value="{{entryForm.weight}}" bindinput="onEntryInput" data-field="weight" />
+    </view>
+    
+    <view class="input-group">
+      <label class="input-label">单价</label>
+      <input class="input-field" type="digit" placeholder="请输入单价" value="{{entryForm.price}}" bindinput="onEntryInput" data-field="price" />
+    </view>
+    
+    <view class="input-group">
+      <label class="input-label">总金额</label>
+      <input class="input-field" type="digit" placeholder="自动计算或手动输入" value="{{entryForm.amount}}" bindinput="onEntryInput" data-field="amount" />
+    </view>
+    
+    <view class="input-group">
+      <label class="input-label">备注</label>
+      <textarea class="input-field" placeholder="请输入备注" value="{{entryForm.notes}}" bindinput="onEntryInput" data-field="notes"></textarea>
+    </view>
+    
+    <view class="modal-actions">
+      <button class="btn-secondary" bindtap="hideEntryModal">取消</button>
+      <button class="btn-primary" bindtap="saveEntry">保存</button>
+    </view>
+  </view>
+</view>
+
+<!-- 费用模态框 -->
+<view wx:if="{{showExpenseModal}}" class="modal-mask" bindtap="hideExpenseModal">
+  <view class="modal-content" catchtap="stopPropagation">
+    <view class="modal-header">添加费用记录</view>
+    
+    <view class="input-group">
+      <label class="input-label">费用类型</label>
+      <picker bindchange="onExpenseTypeChange" value="{{expenseTypeIndex}}" range="{{expenseTypes}}">
+        <view class="picker-view">{{expenseTypes[expenseTypeIndex]}}</view>
+      </picker>
+    </view>
+    
+    <view class="input-group">
+      <label class="input-label">金额</label>
+      <input class="input-field" type="digit" placeholder="请输入金额" value="{{expenseForm.amount}}" bindinput="onExpenseInput" data-field="amount" />
+    </view>
+    
+    <view class="input-group">
+      <label class="input-label">备注</label>
+      <textarea class="input-field" placeholder="请输入备注" value="{{expenseForm.notes}}" bindinput="onExpenseInput" data-field="notes"></textarea>
+    </view>
+    
+    <view class="modal-actions">
+      <button class="btn-secondary" bindtap="hideExpenseModal">取消</button>
+      <button class="btn-primary" bindtap="saveExpense">保存</button>
+    </view>
+  </view>
+</view>
+
+<!-- 出库模态框 -->
+<view wx:if="{{showOutboundModal}}" class="modal-mask" bindtap="hideOutboundModal">
+  <view class="modal-content" catchtap="stopPropagation">
+    <view class="modal-header">添加出库记录</view>
+    
+    <view class="input-group">
+      <label class="input-label">品名</label>
+      <input class="input-field" placeholder="请输入品名" value="{{outboundForm.itemName}}" bindinput="onOutboundInput" data-field="itemName" />
+    </view>
+    
+    <view class="input-group">
+      <label class="input-label">斤数</label>
+      <input class="input-field" type="digit" placeholder="请输入斤数" value="{{outboundForm.weight}}" bindinput="onOutboundInput" data-field="weight" />
+    </view>
+    
+    <view class="input-group">
+      <label class="input-label">单价</label>
+      <input class="input-field" type="digit" placeholder="请输入单价" value="{{outboundForm.price}}" bindinput="onOutboundInput" data-field="price" />
+    </view>
+    
+    <view class="input-group">
+      <label class="input-label">总金额</label>
+      <input class="input-field" type="digit" placeholder="自动计算或手动输入" value="{{outboundForm.amount}}" bindinput="onOutboundInput" data-field="amount" />
+    </view>
+    
+    <view class="input-group">
+      <label class="input-label">备注</label>
+      <textarea class="input-field" placeholder="请输入备注" value="{{outboundForm.notes}}" bindinput="onOutboundInput" data-field="notes"></textarea>
+    </view>
+    
+    <view class="modal-actions">
+      <button class="btn-secondary" bindtap="hideOutboundModal">取消</button>
+      <button class="btn-primary" bindtap="saveOutbound">保存</button>
+    </view>
+  </view>
+</view>

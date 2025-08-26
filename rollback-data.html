@@ -1,0 +1,390 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>数据回滚工具</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            margin: 20px;
+            background-color: #f5f5f5;
+        }
+        .container {
+            max-width: 900px;
+            margin: 0 auto;
+            background: white;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        .section {
+            margin-bottom: 20px;
+            padding: 15px;
+            border: 1px solid #ddd;
+            border-radius: 5px;
+        }
+        .backup-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 10px;
+            margin: 5px 0;
+            background: #f8f9fa;
+            border-radius: 5px;
+            border: 1px solid #e9ecef;
+        }
+        .backup-info {
+            flex: 1;
+        }
+        .backup-date {
+            font-weight: bold;
+            color: #007bff;
+        }
+        .backup-details {
+            font-size: 12px;
+            color: #666;
+            margin-top: 5px;
+        }
+        .backup-actions {
+            display: flex;
+            gap: 10px;
+        }
+        button {
+            background: #007bff;
+            color: white;
+            border: none;
+            padding: 8px 16px;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 12px;
+        }
+        button:hover {
+            background: #0056b3;
+        }
+        .btn-success {
+            background: #28a745;
+        }
+        .btn-success:hover {
+            background: #218838;
+        }
+        .btn-danger {
+            background: #dc3545;
+        }
+        .btn-danger:hover {
+            background: #c82333;
+        }
+        .btn-warning {
+            background: #ffc107;
+            color: #212529;
+        }
+        .btn-warning:hover {
+            background: #e0a800;
+        }
+        .status {
+            margin-top: 10px;
+            padding: 10px;
+            border-radius: 5px;
+            background: #f8f9fa;
+        }
+        .success {
+            background: #d4edda;
+            color: #155724;
+            border: 1px solid #c3e6cb;
+        }
+        .error {
+            background: #f8d7da;
+            color: #721c24;
+            border: 1px solid #f5c6cb;
+        }
+        .warning {
+            background: #fff3cd;
+            color: #856404;
+            border: 1px solid #ffeaa7;
+        }
+        .current-data {
+            background: #e7f3ff;
+            border: 2px solid #007bff;
+        }
+        .no-backups {
+            text-align: center;
+            color: #666;
+            font-style: italic;
+            padding: 20px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>库存管理系统 - 数据回滚工具</h1>
+        
+        <div class="section">
+            <h3>快速操作</h3>
+            <button onclick="createBackup()" class="btn-success">创建当前数据备份</button>
+            <button onclick="loadBackups()">刷新备份列表</button>
+            <button onclick="location.href='restore-data.html'" class="btn-warning">数据恢复工具</button>
+            <button onclick="location.href='check-data.html'">检查数据状态</button>
+            <button onclick="location.href='index.html'">返回主页</button>
+        </div>
+        
+        <div class="section">
+            <h3>当前数据状态</h3>
+            <div id="currentData" class="backup-item current-data">
+                <div class="backup-info">
+                    <div class="backup-date">当前数据</div>
+                    <div class="backup-details" id="currentDetails">正在加载...</div>
+                </div>
+                <div class="backup-actions">
+                    <button onclick="createBackup()" class="btn-success">备份当前数据</button>
+                </div>
+            </div>
+        </div>
+        
+        <div class="section">
+            <h3>历史备份列表</h3>
+            <div id="backupList">
+                <div class="no-backups">正在加载备份列表...</div>
+            </div>
+        </div>
+        
+        <div id="status" class="status"></div>
+    </div>
+
+    <script type="module">
+        import { openDB, getProjects, getEntries, getOutbounds, getExpenses, addProject, addEntry, addOutbound, addExpense } from './db.js';
+        
+        const BACKUP_KEY = 'inventory_backups';
+        
+        function showStatus(message, type = 'success') {
+            const statusDiv = document.getElementById('status');
+            statusDiv.textContent = message;
+            statusDiv.className = `status ${type}`;
+        }
+        
+        function formatDate(date) {
+            return new Date(date).toLocaleString('zh-CN', {
+                year: 'numeric',
+                month: '2-digit',
+                day: '2-digit',
+                hour: '2-digit',
+                minute: '2-digit',
+                second: '2-digit'
+            });
+        }
+        
+        async function getCurrentDataSummary() {
+            try {
+                await openDB();
+                
+                const projects = await getProjects();
+                let totalEntries = 0;
+                let totalOutbounds = 0;
+                let totalExpenses = 0;
+                
+                for (const project of projects) {
+                    const entries = await getEntries(project.id);
+                    const outbounds = await getOutbounds(project.id);
+                    const expenses = await getExpenses(project.id);
+                    
+                    totalEntries += entries.length;
+                    totalOutbounds += outbounds.length;
+                    totalExpenses += expenses.length;
+                }
+                
+                return {
+                    projects: projects.length,
+                    entries: totalEntries,
+                    outbounds: totalOutbounds,
+                    expenses: totalExpenses
+                };
+            } catch (error) {
+                console.error('获取当前数据摘要失败:', error);
+                return { projects: 0, entries: 0, outbounds: 0, expenses: 0 };
+            }
+        }
+        
+        async function updateCurrentDataDisplay() {
+            const summary = await getCurrentDataSummary();
+            const detailsDiv = document.getElementById('currentDetails');
+            detailsDiv.textContent = `项目: ${summary.projects}个, 入库: ${summary.entries}条, 出库: ${summary.outbounds}条, 费用: ${summary.expenses}条`;
+        }
+        
+        window.createBackup = async function() {
+            try {
+                await openDB();
+                
+                const projects = await getProjects();
+                let allEntries = [];
+                let allOutbounds = [];
+                let allExpenses = [];
+                
+                for (const project of projects) {
+                    const entries = await getEntries(project.id);
+                    const outbounds = await getOutbounds(project.id);
+                    const expenses = await getExpenses(project.id);
+                    
+                    allEntries = allEntries.concat(entries);
+                    allOutbounds = allOutbounds.concat(outbounds);
+                    allExpenses = allExpenses.concat(expenses);
+                }
+                
+                const backupData = {
+                    id: Date.now().toString(),
+                    date: new Date().toISOString(),
+                    projects,
+                    entries: allEntries,
+                    outbounds: allOutbounds,
+                    expenses: allExpenses,
+                    summary: {
+                        projects: projects.length,
+                        entries: allEntries.length,
+                        outbounds: allOutbounds.length,
+                        expenses: allExpenses.length
+                    }
+                };
+                
+                // 保存到localStorage
+                const existingBackups = JSON.parse(localStorage.getItem(BACKUP_KEY) || '[]');
+                existingBackups.unshift(backupData); // 添加到开头
+                
+                // 只保留最近10个备份
+                if (existingBackups.length > 10) {
+                    existingBackups.splice(10);
+                }
+                
+                localStorage.setItem(BACKUP_KEY, JSON.stringify(existingBackups));
+                
+                showStatus('数据备份创建成功！', 'success');
+                loadBackups();
+                
+            } catch (error) {
+                showStatus('创建备份失败: ' + error.message, 'error');
+                console.error('创建备份错误:', error);
+            }
+        };
+        
+        window.loadBackups = function() {
+            try {
+                const backups = JSON.parse(localStorage.getItem(BACKUP_KEY) || '[]');
+                const backupListDiv = document.getElementById('backupList');
+                
+                if (backups.length === 0) {
+                    backupListDiv.innerHTML = '<div class="no-backups">暂无历史备份</div>';
+                    return;
+                }
+                
+                backupListDiv.innerHTML = backups.map(backup => `
+                    <div class="backup-item">
+                        <div class="backup-info">
+                            <div class="backup-date">${formatDate(backup.date)}</div>
+                            <div class="backup-details">
+                                项目: ${backup.summary.projects}个, 
+                                入库: ${backup.summary.entries}条, 
+                                出库: ${backup.summary.outbounds}条, 
+                                费用: ${backup.summary.expenses}条
+                            </div>
+                        </div>
+                        <div class="backup-actions">
+                            <button onclick="restoreBackup('${backup.id}')" class="btn-success">恢复此备份</button>
+                            <button onclick="deleteBackup('${backup.id}')" class="btn-danger">删除备份</button>
+                        </div>
+                    </div>
+                `).join('');
+                
+            } catch (error) {
+                showStatus('加载备份列表失败: ' + error.message, 'error');
+                console.error('加载备份错误:', error);
+            }
+        };
+        
+        window.restoreBackup = async function(backupId) {
+            if (!confirm('确定要恢复此备份吗？当前数据将被覆盖！\n\n建议先创建当前数据的备份。')) {
+                return;
+            }
+            
+            try {
+                const backups = JSON.parse(localStorage.getItem(BACKUP_KEY) || '[]');
+                const backup = backups.find(b => b.id === backupId);
+                
+                if (!backup) {
+                    showStatus('备份不存在！', 'error');
+                    return;
+                }
+                
+                // 清空现有数据库
+                const deleteRequest = indexedDB.deleteDatabase('local-app-db');
+                await new Promise((resolve, reject) => {
+                    deleteRequest.onsuccess = resolve;
+                    deleteRequest.onerror = reject;
+                });
+                
+                // 重新打开数据库
+                await openDB();
+                
+                // 恢复项目
+                const projectIdMap = new Map();
+                for (const project of backup.projects) {
+                    const newId = await addProject(project.name);
+                    projectIdMap.set(project.id, newId);
+                }
+                
+                // 恢复入库记录
+                for (const entry of backup.entries) {
+                    const newEntry = { ...entry };
+                    newEntry.projectId = projectIdMap.get(entry.projectId);
+                    delete newEntry.id;
+                    await addEntry(newEntry);
+                }
+                
+                // 恢复出库记录
+                for (const outbound of backup.outbounds) {
+                    const newOutbound = { ...outbound };
+                    newOutbound.projectId = projectIdMap.get(outbound.projectId);
+                    delete newOutbound.id;
+                    await addOutbound(newOutbound);
+                }
+                
+                // 恢复费用记录
+                for (const expense of backup.expenses) {
+                    const newExpense = { ...expense };
+                    newExpense.projectId = projectIdMap.get(expense.projectId);
+                    delete newExpense.id;
+                    await addExpense(newExpense);
+                }
+                
+                showStatus(`数据已成功恢复到 ${formatDate(backup.date)} 的状态！`, 'success');
+                updateCurrentDataDisplay();
+                
+            } catch (error) {
+                showStatus('恢复备份失败: ' + error.message, 'error');
+                console.error('恢复备份错误:', error);
+            }
+        };
+        
+        window.deleteBackup = function(backupId) {
+            if (!confirm('确定要删除此备份吗？此操作不可恢复！')) {
+                return;
+            }
+            
+            try {
+                const backups = JSON.parse(localStorage.getItem(BACKUP_KEY) || '[]');
+                const filteredBackups = backups.filter(b => b.id !== backupId);
+                localStorage.setItem(BACKUP_KEY, JSON.stringify(filteredBackups));
+                
+                showStatus('备份已删除！', 'warning');
+                loadBackups();
+                
+            } catch (error) {
+                showStatus('删除备份失败: ' + error.message, 'error');
+                console.error('删除备份错误:', error);
+            }
+        };
+        
+        // 页面加载时初始化
+        window.addEventListener('load', async function() {
+            await updateCurrentDataDisplay();
+            loadBackups();
+        });
+    </script>
+</body>
+</html>

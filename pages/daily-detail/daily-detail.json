@@ -1,0 +1,6 @@
+{
+  "usingComponents": {},
+  "navigationBarTitleText": "每日详情",
+  "enablePullDownRefresh": true,
+  "backgroundColor": "#f8f9fa"
+}

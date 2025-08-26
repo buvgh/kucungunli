@@ -1,0 +1,105 @@
+<!--pages/daily-detail/daily-detail.wxml-->
+<view class="container">
+  <!-- 头部信息 -->
+  <view class="header-section">
+    <view class="project-info">
+      <text class="project-name">{{projectName}}</text>
+      <text class="date-text">{{date}}</text>
+    </view>
+    
+    <!-- 当日汇总 -->
+    <view class="daily-summary">
+      <view class="summary-item">
+        <text class="summary-label">入库金额</text>
+        <text class="summary-value">{{entryAmount}}元</text>
+      </view>
+      <view class="summary-item">
+        <text class="summary-label">出库金额</text>
+        <text class="summary-value">{{outboundAmount}}元</text>
+      </view>
+      <view class="summary-item">
+        <text class="summary-label">费用支出</text>
+        <text class="summary-value">{{expenseAmount}}元</text>
+      </view>
+      <view class="summary-item">
+        <text class="summary-label">当日净收益</text>
+        <text class="summary-value profit">{{dailyProfit}}元</text>
+      </view>
+    </view>
+  </view>
+
+  <!-- 入库记录 -->
+  <view class="section" wx:if="{{entries.length > 0}}">
+    <view class="section-header">
+      <text class="section-title">入库记录</text>
+      <text class="section-count">({{entries.length}}条)</text>
+    </view>
+    <view class="record-list">
+      <view class="record-item" wx:for="{{entries}}" wx:key="id">
+        <view class="record-main">
+          <view class="record-name">{{item.itemName}}</view>
+          <view class="record-details">
+            <text class="detail-text">{{item.weight}}斤</text>
+            <text class="detail-text" wx:if="{{item.price}}">@{{item.price}}元/斤</text>
+            <text class="detail-amount">{{item.amount}}元</text>
+          </view>
+        </view>
+        <view class="record-notes" wx:if="{{item.notes}}">
+          <text class="notes-text">{{item.notes}}</text>
+        </view>
+        <view class="record-time">{{item.createdAt}}</view>
+      </view>
+    </view>
+  </view>
+
+  <!-- 出库记录 -->
+  <view class="section" wx:if="{{outbounds.length > 0}}">
+    <view class="section-header">
+      <text class="section-title">出库记录</text>
+      <text class="section-count">({{outbounds.length}}条)</text>
+    </view>
+    <view class="record-list">
+      <view class="record-item" wx:for="{{outbounds}}" wx:key="id">
+        <view class="record-main">
+          <view class="record-name">{{item.itemName}}</view>
+          <view class="record-details">
+            <text class="detail-text">{{item.weight}}斤</text>
+            <text class="detail-text" wx:if="{{item.price}}">@{{item.price}}元/斤</text>
+            <text class="detail-amount">{{item.amount}}元</text>
+          </view>
+        </view>
+        <view class="record-notes" wx:if="{{item.notes}}">
+          <text class="notes-text">{{item.notes}}</text>
+        </view>
+        <view class="record-time">{{item.createdAt}}</view>
+      </view>
+    </view>
+  </view>
+
+  <!-- 费用记录 -->
+  <view class="section" wx:if="{{expenses.length > 0}}">
+    <view class="section-header">
+      <text class="section-title">费用记录</text>
+      <text class="section-count">({{expenses.length}}条)</text>
+    </view>
+    <view class="record-list">
+      <view class="record-item" wx:for="{{expenses}}" wx:key="id">
+        <view class="record-main">
+          <view class="record-name">{{item.type}}</view>
+          <view class="record-details">
+            <text class="detail-amount expense">{{item.amount}}元</text>
+          </view>
+        </view>
+        <view class="record-notes" wx:if="{{item.notes}}">
+          <text class="notes-text">{{item.notes}}</text>
+        </view>
+        <view class="record-time">{{item.createdAt}}</view>
+      </view>
+    </view>
+  </view>
+
+  <!-- 空状态 -->
+  <view class="empty-state" wx:if="{{entries.length === 0 && outbounds.length === 0 && expenses.length === 0}}">
+    <text class="empty-text">当日暂无记录</text>
+  </view>
+</view>
